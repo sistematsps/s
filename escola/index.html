@@ -1,0 +1,1784 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestão Escolar e Histórico</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Firebase SDK (Compat CDN para arquivo único no GitHub Pages) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+        }
+
+        /* Estilos de Impressão A4 */
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .print-area {
+                box-shadow: none !important;
+                border: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+            }
+            @page {
+                size: A4 portrait;
+                margin: 12mm;
+            }
+            .avoid-break {
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+            table {
+                border-collapse: collapse !important;
+                width: 100% !important;
+            }
+            th, td {
+                border: 1px solid #334155 !important;
+            }
+        }
+
+        .print-only {
+            display: none;
+        }
+
+        .tab-content {
+            animation: fadeIn 0.2s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- ============================================================ -->
+    <!-- CABEÇALHO + BARRA DE PESQUISA GLOBAL COM AUTOCOMPLETE        -->
+    <!-- ============================================================ -->
+    <header class="bg-blue-950 text-white shadow-lg no-print sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <!-- Linha Superior: Logo, Pesquisa Global e Botões de Backup -->
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between py-3 gap-3">
+                <!-- Identidade da Escola -->
+                <div class="flex items-center gap-3 shrink-0">
+                    <div class="bg-blue-800 p-2.5 rounded-xl border border-blue-700">
+                        <i class="fa-solid fa-graduation-cap text-xl text-amber-300"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-base sm:text-lg font-bold leading-tight">Gestão Escolar & Histórico</h1>
+                        <p class="text-[11px] text-blue-200 truncate max-w-[220px]" id="header-school-name">Escola Estadual Modelo</p>
+                    </div>
+                </div>
+
+                <!-- BARRA DE PESQUISA INTELIGENTE GLOBAL -->
+                <div class="relative flex-1 max-w-xl w-full" id="global-search-wrapper">
+                    <div class="relative">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="text"
+                               id="global-search-input"
+                               oninput="filtrarBuscaGlobal()"
+                               onkeydown="teclaBuscaGlobal(event)"
+                               onfocus="filtrarBuscaGlobal()"
+                               autocomplete="off"
+                               placeholder="Pesquisa rápida: digite o nome ou matrícula do aluno..."
+                               class="w-full pl-10 pr-9 py-2.5 rounded-xl bg-white text-slate-800 placeholder-slate-400 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-inner">
+                        <button type="button" onclick="limparBuscaGlobal()" id="global-search-clear" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    <!-- Dropdown de Resultados Instantâneos -->
+                    <div id="global-search-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white text-slate-800 rounded-xl shadow-2xl border border-slate-200 max-h-80 overflow-y-auto z-50 divide-y divide-slate-100">
+                        <!-- Preenchido via JS -->
+                    </div>
+                </div>
+
+                <!-- Ações de Backup / Exemplos / Config -->
+                <div class="flex items-center gap-1.5 flex-wrap shrink-0">
+                    <!-- Indicador de Status Firebase -->
+                    <button onclick="abrirModalFirebase()" id="btn-status-firebase" title="Clique para configurar o Firebase" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-2.5 py-2 rounded-lg transition flex items-center gap-1.5 border border-slate-500">
+                        <span id="fb-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        <span id="fb-status-text" class="hidden sm:inline">Modo Local</span>
+                    </button>
+                    <button onclick="carregarDadosExemplo()" title="Carregar alunos de exemplo para testar" class="bg-amber-400 hover:bg-amber-500 text-blue-950 text-xs font-bold px-2.5 py-2 rounded-lg transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> <span class="hidden sm:inline">Exemplos</span>
+                    </button>
+                    <button onclick="exportarBackupJSON()" title="Exportar Backup (JSON)" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-2.5 py-2 rounded-lg transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-download"></i> <span class="hidden xl:inline">Exportar</span>
+                    </button>
+                    <label title="Importar Backup (JSON)" class="cursor-pointer bg-blue-800 hover:bg-blue-700 text-white text-xs font-semibold px-2.5 py-2 rounded-lg transition flex items-center gap-1.5 border border-blue-700">
+                        <i class="fa-solid fa-upload"></i> <span class="hidden xl:inline">Importar</span>
+                        <input type="file" accept=".json" onchange="importarBackupJSON(event)" class="hidden">
+                    </label>
+                    <button onclick="abrirModalConfigEscola()" title="Configurar dados da escola" class="bg-blue-800 hover:bg-blue-700 text-white text-xs font-semibold px-2.5 py-2 rounded-lg transition border border-blue-700">
+                        <i class="fa-solid fa-gear"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Menu de Abas -->
+            <nav class="flex space-x-1 overflow-x-auto pb-0 border-t border-blue-900 pt-2">
+                <button onclick="mudarAba('alunos')" id="tab-btn-alunos" class="tab-btn px-4 py-2.5 text-sm font-medium rounded-t-xl transition flex items-center gap-2 whitespace-nowrap bg-slate-100 text-blue-950">
+                    <i class="fa-solid fa-user-plus"></i> 1. Cadastro de Alunos
+                </button>
+                <button onclick="mudarAba('historico')" id="tab-btn-historico" class="tab-btn px-4 py-2.5 text-sm font-medium rounded-t-xl transition flex items-center gap-2 whitespace-nowrap text-blue-100 hover:bg-blue-900">
+                    <i class="fa-solid fa-book-open"></i> 2. Lançar Histórico
+                </button>
+                <button onclick="mudarAba('pesquisa')" id="tab-btn-pesquisa" class="tab-btn px-4 py-2.5 text-sm font-medium rounded-t-xl transition flex items-center gap-2 whitespace-nowrap text-blue-100 hover:bg-blue-900">
+                    <i class="fa-solid fa-magnifying-glass-chart"></i> 3. Pesquisa & Relatórios
+                </button>
+                <button onclick="mudarAba('documento')" id="tab-btn-documento" class="tab-btn px-4 py-2.5 text-sm font-medium rounded-t-xl transition flex items-center gap-2 whitespace-nowrap text-blue-100 hover:bg-blue-900">
+                    <i class="fa-solid fa-file-pdf"></i> Histórico Oficial (A4)
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Notificações Toast -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 no-print"></div>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ========================================================== -->
+        <!-- ABA 1: CADASTRO DE ALUNOS                                  -->
+        <!-- ========================================================== -->
+        <section id="aba-alunos" class="tab-content no-print">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Formulário de Cadastro -->
+                <div class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 h-fit">
+                    <h2 class="text-base font-bold text-slate-800 mb-4 flex items-center gap-2 border-b pb-2.5">
+                        <i class="fa-solid fa-id-card text-blue-700"></i>
+                        <span id="form-aluno-titulo">Novo Aluno</span>
+                    </h2>
+                    <form id="form-aluno" onsubmit="salvarAluno(event)" class="space-y-3.5">
+                        <input type="hidden" id="aluno-id">
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nome Completo *</label>
+                            <input type="text" id="aluno-nome" required placeholder="Ex: Maria Clara Oliveira" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Matrícula</label>
+                                <div class="flex gap-1">
+                                    <input type="text" id="aluno-matricula" placeholder="Automática" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                                    <button type="button" onclick="gerarMatriculaInput()" title="Gerar Matrícula" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 rounded-lg border border-slate-300 text-xs">
+                                        <i class="fa-solid fa-rotate"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nascimento *</label>
+                                <input type="date" id="aluno-nascimento" required class="w-full px-2.5 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">CPF / RG</label>
+                                <input type="text" id="aluno-documento" placeholder="000.000.000-00" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Telefone</label>
+                                <input type="tel" id="aluno-telefone" placeholder="(88) 99999-0000" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nome da Mãe / Pai / Responsável *</label>
+                            <input type="text" id="aluno-responsavel" required placeholder="Ex: Ana Paula Oliveira" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Série / Turma *</label>
+                                <input type="text" id="aluno-turma" required placeholder="Ex: 9º Ano A" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Turno *</label>
+                                <select id="aluno-turno" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-white">
+                                    <option value="Matutino">Matutino</option>
+                                    <option value="Vespertino">Vespertino</option>
+                                    <option value="Noturno">Noturno</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-2 pt-2">
+                            <button type="submit" class="flex-1 bg-blue-700 hover:bg-blue-800 text-white font-semibold py-2.5 rounded-lg transition shadow-sm flex items-center justify-center gap-2 text-sm">
+                                <i class="fa-solid fa-floppy-disk"></i> Salvar Aluno
+                            </button>
+                            <button type="button" onclick="limparFormAluno()" id="btn-cancelar-edicao" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold px-4 py-2.5 rounded-lg transition text-sm">
+                                Cancelar
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Tabela de Alunos com Filtro em Tempo Real -->
+                <div class="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-4 border-b pb-3 gap-3">
+                        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-users text-blue-700"></i> Alunos Cadastrados
+                            <span class="text-xs font-semibold bg-blue-100 text-blue-800 px-2.5 py-0.5 rounded-full" id="contador-alunos">0</span>
+                        </h2>
+                        <div class="relative w-full sm:w-64">
+                            <i class="fa-solid fa-filter absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                            <input type="text" id="filtro-lista-alunos" oninput="renderizarTabelaAlunos()" placeholder="Filtrar aluno por nome..." class="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-600 uppercase text-[11px] border-b">
+                                    <th class="py-2.5 px-3 font-bold">Aluno / Responsável</th>
+                                    <th class="py-2.5 px-3 font-bold">Matrícula / CPF</th>
+                                    <th class="py-2.5 px-3 font-bold">Turma / Turno</th>
+                                    <th class="py-2.5 px-3 font-bold text-center">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabela-alunos-body" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                    <div id="empty-alunos" class="text-center py-10 text-slate-400 hidden">
+                        <i class="fa-solid fa-user-slash text-4xl mb-2"></i>
+                        <p class="text-sm">Nenhum aluno encontrado. Cadastre ao lado ou clique em <strong>Exemplos</strong> no topo.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================== -->
+        <!-- ABA 2: LANÇAMENTO DE HISTÓRICO ESCOLAR                     -->
+        <!-- ========================================================== -->
+        <section id="aba-historico" class="tab-content hidden no-print">
+            <!-- Seleção Rápida por Autocomplete -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-6">
+                <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                    <div class="relative flex-1 max-w-2xl" id="hist-search-wrapper">
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1.5">
+                            <i class="fa-solid fa-magnifying-glass text-blue-600"></i> Buscar Aluno para Lançar Notas (digite o nome ou matrícula)
+                        </label>
+                        <input type="hidden" id="hist-aluno-id-selecionado">
+                        <div class="relative">
+                            <input type="text"
+                                   id="hist-search-input"
+                                   oninput="filtrarBuscaHistorico()"
+                                   onfocus="filtrarBuscaHistorico()"
+                                   autocomplete="off"
+                                   placeholder="Comece a digitar o nome do aluno..."
+                                   class="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm font-medium">
+                            <button type="button" onclick="limparSelecaoHistorico()" id="hist-search-clear" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                        <div id="hist-search-dropdown" class="hidden absolute left-0 right-0 mt-1 bg-white rounded-xl shadow-xl border border-slate-200 max-h-60 overflow-y-auto z-30 divide-y divide-slate-100"></div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button onclick="abrirHistoricoDoSelecionado()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition flex items-center gap-2 shadow-sm">
+                            <i class="fa-solid fa-file-pdf"></i> Ver Histórico Oficial
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Badge do Aluno Selecionado -->
+                <div id="hist-aluno-badge" class="hidden mt-4 p-3 bg-blue-50 border border-blue-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-circle-user text-blue-700 text-lg"></i>
+                        <span>Selecionado: <strong id="hist-badge-nome" class="text-blue-950"></strong></span>
+                        <span class="text-xs bg-white px-2 py-0.5 rounded border border-blue-200 font-mono" id="hist-badge-info"></span>
+                    </div>
+                    <div class="text-xs font-semibold text-blue-900">
+                        C.H. Total: <span id="hist-resumo-ch">0h</span> &bull; Média Geral: <span id="hist-resumo-media">0.0</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Formulário de Disciplina -->
+                <div class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 h-fit">
+                    <h2 class="text-base font-bold text-slate-800 mb-4 flex items-center gap-2 border-b pb-2.5">
+                        <i class="fa-solid fa-plus-circle text-blue-700"></i> Adicionar Registro
+                    </h2>
+                    <form id="form-historico" onsubmit="salvarNota(event)" class="space-y-3">
+                        <input type="hidden" id="hist-reg-id">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Ano Letivo *</label>
+                                <input type="number" id="hist-ano" required value="2026" min="1980" max="2099" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Série / Ano *</label>
+                                <input type="text" id="hist-serie" required placeholder="Ex: 9º Ano" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Escola Cursada</label>
+                            <input type="text" id="hist-escola" placeholder="Opcional (padrão: escola atual)" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Disciplina *</label>
+                            <input type="text" id="hist-disciplina" list="lista-disciplinas" required placeholder="Ex: Língua Portuguesa" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                            <datalist id="lista-disciplinas">
+                                <option value="Língua Portuguesa">
+                                <option value="Matemática">
+                                <option value="História">
+                                <option value="Geografia">
+                                <option value="Ciências">
+                                <option value="Arte">
+                                <option value="Educação Física">
+                                <option value="Língua Inglesa">
+                                <option value="Ensino Religioso">
+                                <option value="Física">
+                                <option value="Química">
+                                <option value="Biologia">
+                            </datalist>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">C.H. (h)*</label>
+                                <input type="number" id="hist-ch" required value="80" min="1" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nota *</label>
+                                <input type="number" id="hist-nota" required step="0.1" min="0" max="10" placeholder="8.5" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Freq.% *</label>
+                                <input type="number" id="hist-freq" required value="95" min="0" max="100" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Situação *</label>
+                            <select id="hist-situacao" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-white">
+                                <option value="Aprovado">Aprovado</option>
+                                <option value="Reprovado">Reprovado</option>
+                                <option value="Cursando">Cursando</option>
+                            </select>
+                        </div>
+
+                        <div class="flex gap-2 pt-1">
+                            <button type="submit" id="btn-salvar-nota" class="flex-1 bg-blue-700 hover:bg-blue-800 text-white font-semibold py-2.5 rounded-lg transition shadow-sm flex items-center justify-center gap-2 text-sm">
+                                <i class="fa-solid fa-plus"></i> Adicionar
+                            </button>
+                            <button type="button" onclick="limparFormNota()" id="btn-cancelar-nota" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold px-3 py-2.5 rounded-lg text-sm">
+                                Cancelar
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Tabela de Disciplinas Lançadas -->
+                <div class="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                    <h2 class="text-base font-bold text-slate-800 mb-4 flex items-center gap-2 border-b pb-2.5">
+                        <i class="fa-solid fa-list-check text-blue-700"></i> Disciplinas Lançadas
+                    </h2>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-600 uppercase text-[11px] border-b">
+                                    <th class="py-2.5 px-2 font-bold">Ano / Série</th>
+                                    <th class="py-2.5 px-2 font-bold">Disciplina</th>
+                                    <th class="py-2.5 px-2 font-bold text-center">C.H.</th>
+                                    <th class="py-2.5 px-2 font-bold text-center">Nota</th>
+                                    <th class="py-2.5 px-2 font-bold text-center">Freq.</th>
+                                    <th class="py-2.5 px-2 font-bold text-center">Situação</th>
+                                    <th class="py-2.5 px-2 font-bold text-center">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabela-notas-body" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                    <div id="empty-notas" class="text-center py-10 text-slate-400">
+                        <i class="fa-solid fa-folder-open text-4xl mb-2"></i>
+                        <p class="text-sm">Pesquise e selecione um aluno acima para lançar ou editar notas.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================== -->
+        <!-- ABA 3: PESQUISA & RELATÓRIOS                               -->
+        <!-- ========================================================== -->
+        <section id="aba-pesquisa" class="tab-content hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-6 no-print">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                    <div class="md:col-span-4">
+                        <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nome do Aluno ou Matrícula</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                            <input type="text" id="busca-texto" oninput="executarPesquisa()" placeholder="Ex: Maria, João ou matrícula..." class="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                        </div>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Turno</label>
+                        <select id="busca-turno" onchange="executarPesquisa()" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-white">
+                            <option value="">Todos</option>
+                            <option value="Matutino">Matutino</option>
+                            <option value="Vespertino">Vespertino</option>
+                            <option value="Noturno">Noturno</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Série / Turma</label>
+                        <input type="text" id="busca-turma" oninput="executarPesquisa()" placeholder="Ex: 9º Ano" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                    </div>
+                    <div class="md:col-span-4 flex flex-wrap gap-2 justify-start md:justify-end">
+                        <button onclick="gerarRelatorioPesquisa()" class="bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold px-4 py-2 rounded-lg transition flex items-center gap-2 shadow-sm">
+                            <i class="fa-solid fa-print"></i> Imprimir Relatório
+                        </button>
+                        <button onclick="exportarPesquisaCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition flex items-center gap-2 shadow-sm">
+                            <i class="fa-solid fa-file-csv"></i> CSV
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Área do Relatório (Tela e Impressão A4) -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 print-area">
+                <div class="print-only text-center border-b-2 border-slate-800 pb-4 mb-5">
+                    <h2 class="text-xl font-bold uppercase" id="rel-escola-nome">Escola Estadual Modelo</h2>
+                    <p class="text-xs text-slate-700" id="rel-escola-endereco"></p>
+                    <h3 class="text-base font-bold mt-3 uppercase bg-slate-100 py-1 border border-slate-400">Relatório de Pesquisa de Alunos</h3>
+                    <div class="flex justify-between text-xs mt-2 px-1">
+                        <span><strong>Filtros:</strong> <span id="rel-filtros-texto">Todos os alunos</span></span>
+                        <span><strong>Emissão:</strong> <span id="rel-data-hora"></span></span>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-base font-bold text-slate-800 flex items-center gap-2 no-print">
+                        <i class="fa-solid fa-table-list text-blue-700"></i> Resultados da Pesquisa
+                    </h3>
+                    <span class="text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1 rounded-full" id="rel-total-encontrados">0 alunos</span>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-700 uppercase text-[11px] border-b border-slate-300">
+                                <th class="py-2.5 px-3 font-bold">Matrícula</th>
+                                <th class="py-2.5 px-3 font-bold">Nome do Aluno</th>
+                                <th class="py-2.5 px-3 font-bold">Série / Turma</th>
+                                <th class="py-2.5 px-3 font-bold">Turno</th>
+                                <th class="py-2.5 px-3 font-bold text-center">Disciplinas</th>
+                                <th class="py-2.5 px-3 font-bold text-center no-print">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabela-pesquisa-body" class="divide-y divide-slate-200"></tbody>
+                    </table>
+                </div>
+                <div id="empty-pesquisa" class="text-center py-8 text-slate-400 hidden">
+                    <p class="text-sm">Nenhum aluno encontrado com os filtros aplicados.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================== -->
+        <!-- ABA 4: HISTÓRICO ESCOLAR OFICIAL (A4)                      -->
+        <!-- ========================================================== -->
+        <section id="aba-documento" class="tab-content hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 mb-6 no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="text-sm text-slate-600 flex items-center gap-2">
+                    <i class="fa-solid fa-circle-info text-blue-600"></i>
+                    <span>Use a <strong>barra de pesquisa no topo</strong> para trocar de aluno rapidamente.</span>
+                </div>
+                <button onclick="window.print()" class="bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-print"></i> Imprimir / Salvar PDF (A4)
+                </button>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-md border border-slate-300 p-8 sm:p-10 max-w-4xl mx-auto print-area text-slate-900">
+                <div id="doc-placeholder" class="text-center py-16 text-slate-400 no-print">
+                    <i class="fa-solid fa-file-signature text-5xl mb-3"></i>
+                    <p class="text-base font-medium">Pesquise e selecione um aluno na barra superior para visualizar o Histórico Oficial.</p>
+                </div>
+
+                <div id="doc-conteudo" class="hidden">
+                    <!-- Cabeçalho Oficial -->
+                    <div class="border-2 border-slate-800 p-4 mb-5 text-center avoid-break">
+                        <h2 class="text-xl font-bold uppercase tracking-wide" id="doc-escola-nome">Escola Estadual Modelo</h2>
+                        <p class="text-xs text-slate-700 mt-1" id="doc-escola-info"></p>
+                        <div class="mt-3 pt-2 border-t border-slate-400">
+                            <h3 class="text-base font-bold uppercase tracking-widest">Histórico Escolar Oficial</h3>
+                        </div>
+                    </div>
+
+                    <!-- Dados do Aluno -->
+                    <div class="border border-slate-800 mb-5 text-xs avoid-break">
+                        <div class="bg-slate-100 font-bold uppercase px-3 py-1.5 border-b border-slate-800">1. Identificação do Aluno</div>
+                        <div class="grid grid-cols-12 divide-y sm:divide-y-0 sm:divide-x divide-slate-400">
+                            <div class="col-span-12 sm:col-span-8 p-2.5">
+                                <span class="block text-[10px] uppercase text-slate-500 font-bold">Nome Completo</span>
+                                <span class="text-sm font-bold" id="doc-aluno-nome">-</span>
+                            </div>
+                            <div class="col-span-6 sm:col-span-4 p-2.5">
+                                <span class="block text-[10px] uppercase text-slate-500 font-bold">Matrícula</span>
+                                <span class="text-sm font-mono font-bold" id="doc-aluno-matricula">-</span>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-12 border-t border-slate-400 divide-y sm:divide-y-0 sm:divide-x divide-slate-400">
+                            <div class="col-span-6 sm:col-span-3 p-2.5">
+                                <span class="block text-[10px] uppercase text-slate-500 font-bold">Nascimento</span>
+                                <span id="doc-aluno-nasc">-</span>
+                            </div>
+                            <div class="col-span-6 sm:col-span-3 p-2.5">
+                                <span class="block text-[10px] uppercase text-slate-500 font-bold">CPF / RG</span>
+                                <span id="doc-aluno-doc">-</span>
+                            </div>
+                            <div class="col-span-6 sm:col-span-4 p-2.5">
+                                <span class="block text-[10px] uppercase text-slate-500 font-bold">Responsável</span>
+                                <span id="doc-aluno-resp">-</span>
+                            </div>
+                            <div class="col-span-6 sm:col-span-2 p-2.5">
+                                <span class="block text-[10px] uppercase text-slate-500 font-bold">Turma / Turno</span>
+                                <span id="doc-aluno-turma">-</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tabelas por Ano Letivo -->
+                    <div id="doc-tabelas-anos" class="space-y-4 mb-5"></div>
+
+                    <!-- Resumo -->
+                    <div class="border border-slate-800 bg-slate-50 p-3 mb-10 flex flex-wrap justify-between items-center text-xs avoid-break">
+                        <div><strong>Carga Horária Total:</strong> <span id="doc-total-ch" class="font-bold">0h</span></div>
+                        <div><strong>Média Geral:</strong> <span id="doc-media-geral" class="font-bold">0.0</span></div>
+                        <div><strong>Emissão:</strong> <span id="doc-data-emissao"></span></div>
+                    </div>
+
+                    <!-- Assinaturas -->
+                    <div class="grid grid-cols-2 gap-12 pt-10 text-center text-xs avoid-break">
+                        <div>
+                            <div class="border-t border-slate-800 pt-1.5 font-bold uppercase" id="doc-secretario-nome">Secretário(a) Escolar</div>
+                            <p class="text-[10px] text-slate-600">Secretaria Escolar</p>
+                        </div>
+                        <div>
+                            <div class="border-t border-slate-800 pt-1.5 font-bold uppercase" id="doc-diretor-nome">Diretor(a) Escolar</div>
+                            <p class="text-[10px] text-slate-600">Direção Geral</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ============================================================ -->
+    <!-- PAINEL RÁPIDO DO ALUNO (Aberto ao clicar na Busca Global)    -->
+    <!-- ============================================================ -->
+    <div id="modal-painel-aluno" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center z-50 p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
+            <div class="bg-blue-950 text-white p-5 flex justify-between items-start">
+                <div>
+                    <span class="text-[10px] uppercase tracking-wider bg-amber-400 text-blue-950 font-bold px-2 py-0.5 rounded">Aluno Encontrado</span>
+                    <h3 class="text-xl font-bold mt-2" id="painel-nome">-</h3>
+                    <p class="text-xs text-blue-200 mt-0.5" id="painel-sub">-</p>
+                </div>
+                <button onclick="fecharPainelAluno()" class="text-blue-200 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div class="p-5">
+                <div class="grid grid-cols-2 gap-3 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200 mb-5">
+                    <div><span class="text-slate-500 block">Responsável:</span><strong id="painel-resp">-</strong></div>
+                    <div><span class="text-slate-500 block">Telefone:</span><strong id="painel-tel">-</strong></div>
+                    <div><span class="text-slate-500 block">Disciplinas lançadas:</span><strong id="painel-qtd-disc">0</strong></div>
+                    <div><span class="text-slate-500 block">Média geral:</span><strong id="painel-media">-</strong></div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button onclick="acaoPainel('historico')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-3 rounded-xl text-sm flex items-center justify-center gap-2 transition">
+                        <i class="fa-solid fa-print"></i> Ver/Imprimir Histórico
+                    </button>
+                    <button onclick="acaoPainel('notas')" class="bg-blue-700 hover:bg-blue-800 text-white font-semibold py-2.5 px-3 rounded-xl text-sm flex items-center justify-center gap-2 transition">
+                        <i class="fa-solid fa-book-open"></i> Lançar/Editar Notas
+                    </button>
+                    <button onclick="acaoPainel('editar')" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold py-2.5 px-3 rounded-xl text-sm flex items-center justify-center gap-2 transition">
+                        <i class="fa-solid fa-pen-to-square"></i> Editar Cadastro
+                    </button>
+                    <button onclick="acaoPainel('relatorio')" class="bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold py-2.5 px-3 rounded-xl text-sm flex items-center justify-center gap-2 transition">
+                        <i class="fa-solid fa-file-lines"></i> Relatório do Aluno
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Configuração da Escola -->
+    <div id="modal-escola" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+            <div class="flex justify-between items-center border-b pb-3 mb-4">
+                <h3 class="text-lg font-bold text-slate-800">Dados da Instituição</h3>
+                <button onclick="fecharModalConfigEscola()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form onsubmit="salvarConfigEscola(event)" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nome da Escola</label>
+                    <input type="text" id="cfg-nome" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Endereço / CNPJ / INEP</label>
+                    <input type="text" id="cfg-endereco" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Secretário(a)</label>
+                        <input type="text" id="cfg-secretario" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Diretor(a)</label>
+                        <input type="text" id="cfg-diretor" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-3">
+                    <button type="button" onclick="fecharModalConfigEscola()" class="px-4 py-2 text-sm text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 text-sm text-white bg-blue-700 rounded-lg hover:bg-blue-800 font-semibold">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmação -->
+    <div id="modal-confirm" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 text-center">
+            <i class="fa-solid fa-triangle-exclamation text-4xl text-amber-500 mb-3"></i>
+            <h3 class="text-base font-bold text-slate-800 mb-1" id="confirm-title">Confirmar</h3>
+            <p class="text-sm text-slate-600 mb-5" id="confirm-msg"></p>
+            <div class="flex justify-center gap-3">
+                <button onclick="fecharConfirm()" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200">Cancelar</button>
+                <button id="confirm-btn-ok" class="px-4 py-2 text-sm font-semibold text-white bg-red-600 rounded-lg hover:bg-red-700">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Configuração do Firebase Firestore -->
+    <div id="modal-firebase" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center z-50 p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
+            <div class="bg-amber-500 text-slate-950 p-4 flex justify-between items-center">
+                <h3 class="text-base font-bold flex items-center gap-2">
+                    <i class="fa-solid fa-fire"></i> Configurar Banco de Dados Firebase
+                </h3>
+                <button onclick="fecharModalFirebase()" class="text-slate-800 hover:text-black"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 p-3 rounded-xl space-y-1">
+                    <p><strong>Como conectar:</strong></p>
+                    <p>1. Crie um projeto gratuito em <strong>console.firebase.google.com</strong> e ative o <strong>Cloud Firestore</strong>.</p>
+                    <p>2. Em <em>Configurações do Projeto</em>, copie o objeto <code>firebaseConfig</code> (JSON) e cole abaixo.</p>
+                    <p>3. Serão usadas automaticamente as coleções <code>alunos</code> e <code>historicos</code> em tempo real.</p>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Cole o objeto firebaseConfig (JSON ou JS)</label>
+                    <textarea id="fb-config-input" rows="7" placeholder='{
+  "apiKey": "AIza...",
+  "authDomain": "seu-projeto.firebaseapp.com",
+  "projectId": "seu-projeto",
+  "storageBucket": "seu-projeto.appspot.com",
+  "messagingSenderId": "123456789",
+  "appId": "1:123456789:web:abcdef"
+}' class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono text-xs focus:ring-2 focus:ring-amber-500 outline-none"></textarea>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="sincronizarLocaisParaFirebase()" id="btn-sync-local-fb" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-lg transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> Sincronizar dados locais
+                    </button>
+                    <div class="flex gap-2 ml-auto">
+                        <button type="button" onclick="desconectarFirebase()" id="btn-desconectar-fb" class="hidden px-3 py-2 text-xs font-semibold text-red-600 bg-red-50 rounded-lg hover:bg-red-100">Desconectar</button>
+                        <button type="button" onclick="salvarConfigFirebase()" class="px-4 py-2 text-xs font-bold text-slate-950 bg-amber-400 rounded-lg hover:bg-amber-500 transition">Salvar e Conectar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // ESTADO GLOBAL, FIREBASE E PERSISTÊNCIA HÍBRIDA
+        // ============================================================
+        const STORAGE_ALUNOS = 'gh_gestao_escolar_alunos_v2';
+        const STORAGE_CONFIG = 'gh_gestao_escolar_config_v2';
+        const STORAGE_FB_CONFIG = 'gh_gestao_escolar_fb_config_v1';
+
+        let alunos = [];
+        let historicosMap = {}; // { alunoId: [registros] }
+        let alunoIdAtivoDoc = null;
+        let alunoIdPainel = null;
+        let confirmCallback = null;
+
+        // Estado Firebase
+        let db = null;
+        let firebaseConectado = false;
+        let unsubAlunos = null;
+        let unsubHistoricos = null;
+
+        let configEscola = {
+            nome: 'Escola Estadual Modelo de Ensino',
+            endereco: 'Av. da Educação, 500 - Centro | INEP: 00000000 | CNPJ: 00.000.000/0001-00',
+            secretario: 'Secretário(a) Escolar',
+            diretor: 'Diretor(a) Escolar'
+        };
+
+        // Normalização para busca sem acentos e insensível a maiúsculas/minúsculas
+        function normalizarTexto(str) {
+            return String(str || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .trim();
+        }
+
+        window.onload = function () {
+            carregarStorage();
+            aplicarConfigUI();
+            renderizarTabelaAlunos();
+            executarPesquisa();
+            iniciarFirebaseSalvo();
+
+            // Fechar dropdowns ao clicar fora
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('#global-search-wrapper')) {
+                    document.getElementById('global-search-dropdown').classList.add('hidden');
+                }
+                if (!e.target.closest('#hist-search-wrapper')) {
+                    document.getElementById('hist-search-dropdown').classList.add('hidden');
+                }
+            });
+        };
+
+        function carregarStorage() {
+            try {
+                const a = localStorage.getItem(STORAGE_ALUNOS);
+                if (a) alunos = JSON.parse(a);
+                const c = localStorage.getItem(STORAGE_CONFIG);
+                if (c) configEscola = { ...configEscola, ...JSON.parse(c) };
+            } catch (e) {
+                mostrarToast('Erro ao ler dados locais.', 'erro');
+            }
+        }
+
+        function salvarStorage() {
+            localStorage.setItem(STORAGE_ALUNOS, JSON.stringify(alunos));
+            localStorage.setItem(STORAGE_CONFIG, JSON.stringify(configEscola));
+        }
+
+        // ============================================================
+        // INTEGRAÇÃO FIREBASE CLOUD FIRESTORE (MODO HÍBRIDO)
+        // ============================================================
+        function atualizarStatusFirebaseUI(status) {
+            const btn = document.getElementById('btn-status-firebase');
+            const dot = document.getElementById('fb-status-dot');
+            const text = document.getElementById('fb-status-text');
+            const btnSync = document.getElementById('btn-sync-local-fb');
+            const btnDesc = document.getElementById('btn-desconectar-fb');
+
+            if (status === 'conectado') {
+                firebaseConectado = true;
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                text.textContent = 'Firebase Conectado';
+                btn.className = 'bg-emerald-900/80 hover:bg-emerald-800 text-emerald-100 text-xs font-semibold px-2.5 py-2 rounded-lg transition flex items-center gap-1.5 border border-emerald-600';
+                if (btnSync) btnSync.classList.remove('hidden');
+                if (btnDesc) btnDesc.classList.remove('hidden');
+            } else if (status === 'conectando') {
+                firebaseConectado = false;
+                dot.className = 'w-2 h-2 rounded-full bg-sky-400 animate-pulse';
+                text.textContent = 'Conectando...';
+                btn.className = 'bg-sky-900/80 text-sky-100 text-xs font-semibold px-2.5 py-2 rounded-lg transition flex items-center gap-1.5 border border-sky-600';
+            } else {
+                firebaseConectado = false;
+                dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                text.textContent = 'Modo Local';
+                btn.className = 'bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-2.5 py-2 rounded-lg transition flex items-center gap-1.5 border border-slate-500';
+                if (btnSync) btnSync.classList.add('hidden');
+                if (btnDesc) btnDesc.classList.add('hidden');
+            }
+        }
+
+        function parseFirebaseConfig(texto) {
+            const limpo = texto
+                .replace(/const\s+firebaseConfig\s*=\s*/g, '')
+                .replace(/export\s+default\s+/g, '')
+                .replace(/;\s*$/, '')
+                .trim();
+            try {
+                return JSON.parse(limpo);
+            } catch {
+                // Suporta objeto JS colado direto do console do Firebase (chaves sem aspas)
+                const jsonAdaptado = limpo
+                    .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+                    .replace(/'/g, '"')
+                    .replace(/,\s*}/g, '}');
+                return JSON.parse(jsonAdaptado);
+            }
+        }
+
+        function iniciarFirebaseSalvo() {
+            const salvo = localStorage.getItem(STORAGE_FB_CONFIG);
+            if (!salvo) {
+                atualizarStatusFirebaseUI('local');
+                return;
+            }
+            try {
+                const cfg = JSON.parse(salvo);
+                conectarFirebase(cfg, false);
+            } catch {
+                atualizarStatusFirebaseUI('local');
+            }
+        }
+
+        function conectarFirebase(cfg, mostrarAviso = true) {
+            if (!cfg || !cfg.apiKey || !cfg.projectId) {
+                if (mostrarAviso) mostrarToast('Configuração inválida. Verifique apiKey e projectId.', 'erro');
+                return;
+            }
+            atualizarStatusFirebaseUI('conectando');
+            try {
+                if (firebase.apps.length > 0) {
+                    firebase.app().delete().then(() => inicializarInstanciaFirebase(cfg, mostrarAviso));
+                } else {
+                    inicializarInstanciaFirebase(cfg, mostrarAviso);
+                }
+            } catch (err) {
+                atualizarStatusFirebaseUI('local');
+                if (mostrarAviso) mostrarToast('Erro ao inicializar Firebase: ' + err.message, 'erro');
+            }
+        }
+
+        function inicializarInstanciaFirebase(cfg, mostrarAviso) {
+            try {
+                firebase.initializeApp(cfg);
+                db = firebase.firestore();
+
+                if (unsubAlunos) unsubAlunos();
+                if (unsubHistoricos) unsubHistoricos();
+
+                // Sincronização em tempo real: coleção 'alunos'
+                unsubAlunos = db.collection('alunos').onSnapshot((snapshot) => {
+                    const listaNuvem = [];
+                    snapshot.forEach(doc => {
+                        const d = doc.data();
+                        listaNuvem.push({
+                            ...d,
+                            id: doc.id,
+                            historico: historicosMap[doc.id] || d.historico || []
+                        });
+                    });
+                    alunos = listaNuvem;
+                    salvarStorage();
+                    renderizarTabelaAlunos();
+                    executarPesquisa();
+                    renderizarNotasAluno();
+                    renderizarDocumentoOficial();
+                    atualizarStatusFirebaseUI('conectado');
+                }, (error) => {
+                    atualizarStatusFirebaseUI('local');
+                    mostrarToast('Erro no Firestore (verifique as regras): ' + error.message, 'erro');
+                });
+
+                // Sincronização em tempo real: coleção 'historicos'
+                unsubHistoricos = db.collection('historicos').onSnapshot((snapshot) => {
+                    const mapa = {};
+                    snapshot.forEach(doc => {
+                        const d = doc.data();
+                        if (!d.alunoId) return;
+                        if (!mapa[d.alunoId]) mapa[d.alunoId] = [];
+                        mapa[d.alunoId].push({ ...d, id: doc.id });
+                    });
+                    historicosMap = mapa;
+                    alunos = alunos.map(a => ({ ...a, historico: historicosMap[a.id] || [] }));
+                    salvarStorage();
+                    renderizarTabelaAlunos();
+                    executarPesquisa();
+                    renderizarNotasAluno();
+                    renderizarDocumentoOficial();
+                }, (error) => {
+                    console.error('Erro ao escutar historicos:', error);
+                });
+
+                if (mostrarAviso) mostrarToast('Conectado ao Firebase Firestore!');
+            } catch (e) {
+                atualizarStatusFirebaseUI('local');
+                if (mostrarAviso) mostrarToast('Falha ao conectar: ' + e.message, 'erro');
+            }
+        }
+
+        function abrirModalFirebase() {
+            const salvo = localStorage.getItem(STORAGE_FB_CONFIG);
+            document.getElementById('fb-config-input').value = salvo ? JSON.stringify(JSON.parse(salvo), null, 2) : '';
+            const m = document.getElementById('modal-firebase');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function fecharModalFirebase() {
+            const m = document.getElementById('modal-firebase');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function salvarConfigFirebase() {
+            const txt = document.getElementById('fb-config-input').value.trim();
+            if (!txt) {
+                mostrarToast('Cole o objeto firebaseConfig primeiro.', 'erro');
+                return;
+            }
+            try {
+                const cfg = parseFirebaseConfig(txt);
+                localStorage.setItem(STORAGE_FB_CONFIG, JSON.stringify(cfg));
+                conectarFirebase(cfg, true);
+                fecharModalFirebase();
+            } catch {
+                mostrarToast('Formato inválido! Cole o JSON do firebaseConfig.', 'erro');
+            }
+        }
+
+        function desconectarFirebase() {
+            if (unsubAlunos) { unsubAlunos(); unsubAlunos = null; }
+            if (unsubHistoricos) { unsubHistoricos(); unsubHistoricos = null; }
+            localStorage.removeItem(STORAGE_FB_CONFIG);
+            db = null;
+            atualizarStatusFirebaseUI('local');
+            fecharModalFirebase();
+            mostrarToast('Firebase desconectado. Usando modo local.', 'info');
+        }
+
+        async function sincronizarLocaisParaFirebase() {
+            if (!firebaseConectado || !db) {
+                mostrarToast('Conecte ao Firebase primeiro!', 'erro');
+                return;
+            }
+            try {
+                let countAlunos = 0;
+                let countHist = 0;
+                const localRaw = localStorage.getItem(STORAGE_ALUNOS);
+                const listaLocal = localRaw ? JSON.parse(localRaw) : alunos;
+
+                for (const a of listaLocal) {
+                    const { historico, ...dadosAluno } = a;
+                    await db.collection('alunos').doc(a.id).set(dadosAluno, { merge: true });
+                    countAlunos++;
+                    if (Array.isArray(historico)) {
+                        for (const r of historico) {
+                            await db.collection('historicos').doc(r.id).set({ ...r, alunoId: a.id }, { merge: true });
+                            countHist++;
+                        }
+                    }
+                }
+                mostrarToast(`Sincronizado: ${countAlunos} alunos e ${countHist} registros de histórico!`);
+            } catch (e) {
+                mostrarToast('Erro ao sincronizar: ' + e.message, 'erro');
+            }
+        }
+
+        // ============================================================
+        // PESQUISA GLOBAL INTELIGENTE COM AUTOCOMPLETE
+        // ============================================================
+        function filtrarBuscaGlobal() {
+            const input = document.getElementById('global-search-input');
+            const dropdown = document.getElementById('global-search-dropdown');
+            const btnClear = document.getElementById('global-search-clear');
+            const termo = normalizarTexto(input.value);
+
+            btnClear.classList.toggle('hidden', !input.value);
+
+            if (!termo) {
+                dropdown.classList.add('hidden');
+                return;
+            }
+
+            const resultados = alunos.filter(a =>
+                normalizarTexto(a.nome).includes(termo) ||
+                normalizarTexto(a.matricula).includes(termo)
+            ).slice(0, 10);
+
+            if (resultados.length === 0) {
+                dropdown.innerHTML = `<div class="p-4 text-sm text-slate-500 text-center"><i class="fa-solid fa-magnifying-glass mr-1"></i> Nenhum aluno encontrado para "<strong>${input.value}</strong>".</div>`;
+            } else {
+                dropdown.innerHTML = resultados.map(a => `
+                    <button type="button" onclick="abrirPainelAluno('${a.id}')" class="w-full text-left px-4 py-3 hover:bg-blue-50 transition flex items-center justify-between gap-2">
+                        <div>
+                            <div class="font-bold text-sm text-slate-800">${a.nome}</div>
+                            <div class="text-xs text-slate-500">Matrícula: <span class="font-mono">${a.matricula}</span> &bull; ${a.turma} (${a.turno})</div>
+                        </div>
+                        <span class="text-xs font-semibold text-blue-700 bg-blue-100 px-2.5 py-1 rounded-lg shrink-0">Abrir</span>
+                    </button>
+                `).join('');
+            }
+            dropdown.classList.remove('hidden');
+        }
+
+        function teclaBuscaGlobal(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const termo = normalizarTexto(e.target.value);
+                if (!termo) return;
+                const resultados = alunos.filter(a =>
+                    normalizarTexto(a.nome).includes(termo) ||
+                    normalizarTexto(a.matricula).includes(termo)
+                );
+                if (resultados.length === 1) {
+                    abrirPainelAluno(resultados[0].id);
+                } else if (resultados.length > 1) {
+                    // Vai para a aba Pesquisa com o termo preenchido
+                    document.getElementById('busca-texto').value = e.target.value;
+                    document.getElementById('global-search-dropdown').classList.add('hidden');
+                    mudarAba('pesquisa');
+                    executarPesquisa();
+                }
+            }
+        }
+
+        function limparBuscaGlobal() {
+            document.getElementById('global-search-input').value = '';
+            document.getElementById('global-search-clear').classList.add('hidden');
+            document.getElementById('global-search-dropdown').classList.add('hidden');
+        }
+
+        // PAINEL RÁPIDO DO ALUNO
+        function abrirPainelAluno(id) {
+            const aluno = alunos.find(a => a.id === id);
+            if (!aluno) return;
+            alunoIdPainel = id;
+            document.getElementById('global-search-dropdown').classList.add('hidden');
+
+            const hist = aluno.historico || [];
+            const media = hist.length
+                ? (hist.reduce((acc, r) => acc + Number(r.nota), 0) / hist.length).toFixed(1)
+                : '-';
+
+            document.getElementById('painel-nome').textContent = aluno.nome;
+            document.getElementById('painel-sub').textContent = `Matrícula: ${aluno.matricula} • ${aluno.turma} (${aluno.turno})`;
+            document.getElementById('painel-resp').textContent = aluno.responsavel || '-';
+            document.getElementById('painel-tel').textContent = aluno.telefone || '-';
+            document.getElementById('painel-qtd-disc').textContent = hist.length;
+            document.getElementById('painel-media').textContent = media;
+
+            const modal = document.getElementById('modal-painel-aluno');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function fecharPainelAluno() {
+            const modal = document.getElementById('modal-painel-aluno');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function acaoPainel(tipo) {
+            const id = alunoIdPainel;
+            const aluno = alunos.find(a => a.id === id);
+            fecharPainelAluno();
+            if (!aluno) return;
+
+            if (tipo === 'historico') {
+                abrirHistoricoOficial(id);
+            } else if (tipo === 'notas') {
+                selecionarAlunoParaHistorico(id);
+                mudarAba('historico');
+            } else if (tipo === 'editar') {
+                editarAluno(id);
+            } else if (tipo === 'relatorio') {
+                document.getElementById('busca-texto').value = aluno.nome;
+                document.getElementById('busca-turno').value = '';
+                document.getElementById('busca-turma').value = '';
+                mudarAba('pesquisa');
+                executarPesquisa();
+            }
+        }
+
+        // ============================================================
+        // NAVEGAÇÃO ENTRE ABAS
+        // ============================================================
+        function mudarAba(abaId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`aba-${abaId}`).classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-slate-100', 'text-blue-950');
+                btn.classList.add('text-blue-100', 'hover:bg-blue-900');
+            });
+
+            const ativo = document.getElementById(`tab-btn-${abaId}`);
+            ativo.classList.add('bg-slate-100', 'text-blue-950');
+            ativo.classList.remove('text-blue-100', 'hover:bg-blue-900');
+
+            if (abaId === 'pesquisa') executarPesquisa();
+            if (abaId === 'documento') renderizarDocumentoOficial();
+        }
+
+        // ============================================================
+        // TOAST & CONFIRMAÇÃO
+        // ============================================================
+        function mostrarToast(msg, tipo = 'sucesso') {
+            const c = document.getElementById('toast-container');
+            const div = document.createElement('div');
+            const bg = tipo === 'erro' ? 'bg-red-600' : tipo === 'info' ? 'bg-blue-700' : 'bg-emerald-600';
+            div.className = `${bg} text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 transition-all`;
+            div.innerHTML = `<i class="fa-solid ${tipo === 'erro' ? 'fa-circle-xmark' : 'fa-circle-check'}"></i> ${msg}`;
+            c.appendChild(div);
+            setTimeout(() => { div.style.opacity = '0'; setTimeout(() => div.remove(), 300); }, 3000);
+        }
+
+        function pedirConfirmacao(titulo, msg, cb) {
+            document.getElementById('confirm-title').textContent = titulo;
+            document.getElementById('confirm-msg').textContent = msg;
+            confirmCallback = cb;
+            const m = document.getElementById('modal-confirm');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function fecharConfirm() {
+            const m = document.getElementById('modal-confirm');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+            confirmCallback = null;
+        }
+
+        document.getElementById('confirm-btn-ok').onclick = () => {
+            if (confirmCallback) confirmCallback();
+            fecharConfirm();
+        };
+
+        // ============================================================
+        // CONFIGURAÇÕES DA ESCOLA
+        // ============================================================
+        function aplicarConfigUI() {
+            document.getElementById('header-school-name').textContent = configEscola.nome;
+            document.getElementById('rel-escola-nome').textContent = configEscola.nome;
+            document.getElementById('rel-escola-endereco').textContent = configEscola.endereco;
+            document.getElementById('doc-escola-nome').textContent = configEscola.nome;
+            document.getElementById('doc-escola-info').textContent = configEscola.endereco;
+            document.getElementById('doc-secretario-nome').textContent = configEscola.secretario || 'Secretário(a) Escolar';
+            document.getElementById('doc-diretor-nome').textContent = configEscola.diretor || 'Diretor(a) Escolar';
+        }
+
+        function abrirModalConfigEscola() {
+            document.getElementById('cfg-nome').value = configEscola.nome;
+            document.getElementById('cfg-endereco').value = configEscola.endereco;
+            document.getElementById('cfg-secretario').value = configEscola.secretario;
+            document.getElementById('cfg-diretor').value = configEscola.diretor;
+            const m = document.getElementById('modal-escola');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function fecharModalConfigEscola() {
+            const m = document.getElementById('modal-escola');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function salvarConfigEscola(e) {
+            e.preventDefault();
+            configEscola.nome = document.getElementById('cfg-nome').value.trim();
+            configEscola.endereco = document.getElementById('cfg-endereco').value.trim();
+            configEscola.secretario = document.getElementById('cfg-secretario').value.trim();
+            configEscola.diretor = document.getElementById('cfg-diretor').value.trim();
+            salvarStorage();
+            aplicarConfigUI();
+            fecharModalConfigEscola();
+            mostrarToast('Configurações da escola salvas!');
+        }
+
+        // ============================================================
+        // ABA 1: CADASTRO DE ALUNOS
+        // ============================================================
+        function gerarMatriculaAuto() {
+            return `${new Date().getFullYear()}${Math.floor(1000 + Math.random() * 9000)}`;
+        }
+
+        function gerarMatriculaInput() {
+            document.getElementById('aluno-matricula').value = gerarMatriculaAuto();
+        }
+
+        function salvarAluno(e) {
+            e.preventDefault();
+            const id = document.getElementById('aluno-id').value;
+            const dados = {
+                nome: document.getElementById('aluno-nome').value.trim(),
+                matricula: document.getElementById('aluno-matricula').value.trim() || gerarMatriculaAuto(),
+                nascimento: document.getElementById('aluno-nascimento').value,
+                documento: document.getElementById('aluno-documento').value.trim(),
+                telefone: document.getElementById('aluno-telefone').value.trim(),
+                responsavel: document.getElementById('aluno-responsavel').value.trim(),
+                turma: document.getElementById('aluno-turma').value.trim(),
+                turno: document.getElementById('aluno-turno').value
+            };
+
+            const alunoId = id || ('alu_' + Date.now());
+            if (id) {
+                const idx = alunos.findIndex(a => a.id === id);
+                if (idx !== -1) alunos[idx] = { ...alunos[idx], ...dados };
+                mostrarToast('Cadastro atualizado!');
+            } else {
+                alunos.push({ id: alunoId, ...dados, historico: [] });
+                mostrarToast('Aluno cadastrado!');
+            }
+
+            if (firebaseConectado && db) {
+                db.collection('alunos').doc(alunoId).set({ id: alunoId, ...dados }, { merge: true })
+                    .catch(err => mostrarToast('Erro ao salvar na nuvem: ' + err.message, 'erro'));
+            }
+
+            salvarStorage();
+            limparFormAluno();
+            renderizarTabelaAlunos();
+            executarPesquisa();
+        }
+
+        function editarAluno(id) {
+            const a = alunos.find(x => x.id === id);
+            if (!a) return;
+            document.getElementById('aluno-id').value = a.id;
+            document.getElementById('aluno-nome').value = a.nome;
+            document.getElementById('aluno-matricula').value = a.matricula;
+            document.getElementById('aluno-nascimento').value = a.nascimento;
+            document.getElementById('aluno-documento').value = a.documento || '';
+            document.getElementById('aluno-telefone').value = a.telefone || '';
+            document.getElementById('aluno-responsavel').value = a.responsavel;
+            document.getElementById('aluno-turma').value = a.turma;
+            document.getElementById('aluno-turno').value = a.turno;
+            document.getElementById('form-aluno-titulo').textContent = 'Editar Aluno';
+            document.getElementById('btn-cancelar-edicao').classList.remove('hidden');
+            mudarAba('alunos');
+        }
+
+        function limparFormAluno() {
+            document.getElementById('form-aluno').reset();
+            document.getElementById('aluno-id').value = '';
+            document.getElementById('form-aluno-titulo').textContent = 'Novo Aluno';
+            document.getElementById('btn-cancelar-edicao').classList.add('hidden');
+        }
+
+        function excluirAluno(id) {
+            const a = alunos.find(x => x.id === id);
+            if (!a) return;
+            pedirConfirmacao('Excluir Aluno', `Excluir "${a.nome}" e todo o seu histórico?`, () => {
+                alunos = alunos.filter(x => x.id !== id);
+                if (alunoIdAtivoDoc === id) alunoIdAtivoDoc = null;
+
+                if (firebaseConectado && db) {
+                    db.collection('alunos').doc(id).delete().catch(console.error);
+                    (historicosMap[id] || a.historico || []).forEach(r => {
+                        db.collection('historicos').doc(r.id).delete().catch(console.error);
+                    });
+                }
+
+                salvarStorage();
+                renderizarTabelaAlunos();
+                executarPesquisa();
+                mostrarToast('Aluno removido.', 'info');
+            });
+        }
+
+        function renderizarTabelaAlunos() {
+            const filtro = normalizarTexto(document.getElementById('filtro-lista-alunos').value);
+            const lista = alunos.filter(a =>
+                !filtro ||
+                normalizarTexto(a.nome).includes(filtro) ||
+                normalizarTexto(a.matricula).includes(filtro)
+            );
+
+            document.getElementById('contador-alunos').textContent = lista.length;
+            const tbody = document.getElementById('tabela-alunos-body');
+            const empty = document.getElementById('empty-alunos');
+
+            tbody.innerHTML = '';
+            if (lista.length === 0) {
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+
+            lista.forEach(a => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3">
+                        <div class="font-semibold text-slate-800">${a.nome}</div>
+                        <div class="text-xs text-slate-500">Resp: ${a.responsavel}</div>
+                    </td>
+                    <td class="py-2.5 px-3">
+                        <div class="font-mono text-xs text-slate-700">${a.matricula}</div>
+                        <div class="text-[11px] text-slate-400">${a.documento || ''}</div>
+                    </td>
+                    <td class="py-2.5 px-3">
+                        <div class="font-medium text-slate-700">${a.turma}</div>
+                        <div class="text-xs text-slate-500">${a.turno}</div>
+                    </td>
+                    <td class="py-2.5 px-3 text-center whitespace-nowrap">
+                        <button onclick="abrirHistoricoOficial('${a.id}')" title="Ver Histórico" class="text-emerald-600 hover:bg-emerald-50 p-1.5 rounded"><i class="fa-solid fa-file-lines"></i></button>
+                        <button onclick="editarAluno('${a.id}')" title="Editar" class="text-blue-600 hover:bg-blue-50 p-1.5 rounded"><i class="fa-solid fa-pen-to-square"></i></button>
+                        <button onclick="excluirAluno('${a.id}')" title="Excluir" class="text-red-600 hover:bg-red-50 p-1.5 rounded"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // ============================================================
+        // ABA 2: HISTÓRICO ESCOLAR (AUTOCOMPLETE + CRUD)
+        // ============================================================
+        function filtrarBuscaHistorico() {
+            const input = document.getElementById('hist-search-input');
+            const dropdown = document.getElementById('hist-search-dropdown');
+            const clearBtn = document.getElementById('hist-search-clear');
+            const termo = normalizarTexto(input.value);
+
+            clearBtn.classList.toggle('hidden', !input.value);
+
+            const resultados = alunos.filter(a =>
+                !termo ||
+                normalizarTexto(a.nome).includes(termo) ||
+                normalizarTexto(a.matricula).includes(termo)
+            ).slice(0, 10);
+
+            if (resultados.length === 0) {
+                dropdown.innerHTML = '<div class="p-3 text-xs text-slate-500 text-center">Nenhum aluno encontrado.</div>';
+            } else {
+                dropdown.innerHTML = resultados.map(a => `
+                    <button type="button" onclick="selecionarAlunoParaHistorico('${a.id}')" class="w-full text-left px-4 py-2.5 hover:bg-blue-50 text-sm flex justify-between items-center">
+                        <span><strong>${a.nome}</strong> <span class="text-xs text-slate-500">(${a.turma})</span></span>
+                        <span class="font-mono text-xs text-slate-400">${a.matricula}</span>
+                    </button>
+                `).join('');
+            }
+            dropdown.classList.remove('hidden');
+        }
+
+        function selecionarAlunoParaHistorico(id) {
+            const a = alunos.find(x => x.id === id);
+            if (!a) return;
+            document.getElementById('hist-aluno-id-selecionado').value = a.id;
+            document.getElementById('hist-search-input').value = a.nome;
+            document.getElementById('hist-search-clear').classList.remove('hidden');
+            document.getElementById('hist-search-dropdown').classList.add('hidden');
+            document.getElementById('hist-badge-nome').textContent = a.nome;
+            document.getElementById('hist-badge-info').textContent = `${a.matricula} • ${a.turma} (${a.turno})`;
+            document.getElementById('hist-aluno-badge').classList.remove('hidden');
+            renderizarNotasAluno();
+        }
+
+        function limparSelecaoHistorico() {
+            document.getElementById('hist-aluno-id-selecionado').value = '';
+            document.getElementById('hist-search-input').value = '';
+            document.getElementById('hist-search-clear').classList.add('hidden');
+            document.getElementById('hist-aluno-badge').classList.add('hidden');
+            renderizarNotasAluno();
+        }
+
+        function salvarNota(e) {
+            e.preventDefault();
+            const alunoId = document.getElementById('hist-aluno-id-selecionado').value;
+            if (!alunoId) {
+                mostrarToast('Selecione um aluno usando a busca acima!', 'erro');
+                return;
+            }
+            const aluno = alunos.find(a => a.id === alunoId);
+            if (!aluno) return;
+
+            const regId = document.getElementById('hist-reg-id').value;
+            const idFinal = regId || ('reg_' + Date.now());
+            const reg = {
+                ano: document.getElementById('hist-ano').value.trim(),
+                serie: document.getElementById('hist-serie').value.trim(),
+                escola: document.getElementById('hist-escola').value.trim() || configEscola.nome,
+                disciplina: document.getElementById('hist-disciplina').value.trim(),
+                ch: parseInt(document.getElementById('hist-ch').value, 10),
+                nota: parseFloat(document.getElementById('hist-nota').value),
+                freq: parseInt(document.getElementById('hist-freq').value, 10),
+                situacao: document.getElementById('hist-situacao').value
+            };
+
+            if (!aluno.historico) aluno.historico = [];
+            if (regId) {
+                const idx = aluno.historico.findIndex(r => r.id === regId);
+                if (idx !== -1) aluno.historico[idx] = { ...aluno.historico[idx], ...reg };
+                mostrarToast('Registro atualizado!');
+            } else {
+                aluno.historico.push({ id: idFinal, ...reg });
+                mostrarToast('Disciplina adicionada!');
+            }
+
+            if (firebaseConectado && db) {
+                db.collection('historicos').doc(idFinal).set({ ...reg, id: idFinal, alunoId }, { merge: true })
+                    .catch(err => mostrarToast('Erro ao salvar nota na nuvem: ' + err.message, 'erro'));
+            }
+
+            salvarStorage();
+            limparFormNota();
+            renderizarNotasAluno();
+            executarPesquisa();
+        }
+
+        function editarNota(alunoId, regId) {
+            const aluno = alunos.find(a => a.id === alunoId);
+            const r = aluno?.historico?.find(x => x.id === regId);
+            if (!r) return;
+            document.getElementById('hist-reg-id').value = r.id;
+            document.getElementById('hist-ano').value = r.ano;
+            document.getElementById('hist-serie').value = r.serie;
+            document.getElementById('hist-escola').value = r.escola || '';
+            document.getElementById('hist-disciplina').value = r.disciplina;
+            document.getElementById('hist-ch').value = r.ch;
+            document.getElementById('hist-nota').value = r.nota;
+            document.getElementById('hist-freq').value = r.freq;
+            document.getElementById('hist-situacao').value = r.situacao;
+            document.getElementById('btn-salvar-nota').innerHTML = '<i class="fa-solid fa-check"></i> Atualizar';
+            document.getElementById('btn-cancelar-nota').classList.remove('hidden');
+        }
+
+        function limparFormNota() {
+            document.getElementById('hist-reg-id').value = '';
+            document.getElementById('hist-disciplina').value = '';
+            document.getElementById('hist-nota').value = '';
+            document.getElementById('btn-salvar-nota').innerHTML = '<i class="fa-solid fa-plus"></i> Adicionar';
+            document.getElementById('btn-cancelar-nota').classList.add('hidden');
+        }
+
+        function excluirNota(alunoId, regId) {
+            const aluno = alunos.find(a => a.id === alunoId);
+            if (!aluno) return;
+            aluno.historico = aluno.historico.filter(r => r.id !== regId);
+
+            if (firebaseConectado && db) {
+                db.collection('historicos').doc(regId).delete().catch(console.error);
+            }
+
+            salvarStorage();
+            renderizarNotasAluno();
+            executarPesquisa();
+            mostrarToast('Registro removido.', 'info');
+        }
+
+        function renderizarNotasAluno() {
+            const alunoId = document.getElementById('hist-aluno-id-selecionado').value;
+            const tbody = document.getElementById('tabela-notas-body');
+            const empty = document.getElementById('empty-notas');
+            tbody.innerHTML = '';
+
+            const aluno = alunos.find(a => a.id === alunoId);
+            if (!aluno || !aluno.historico || aluno.historico.length === 0) {
+                empty.classList.remove('hidden');
+                document.getElementById('hist-resumo-ch').textContent = '0h';
+                document.getElementById('hist-resumo-media').textContent = '0.0';
+                return;
+            }
+            empty.classList.add('hidden');
+
+            let totalCH = 0, somaNotas = 0;
+            const ordenado = [...aluno.historico].sort((a, b) => a.ano.localeCompare(b.ano) || a.serie.localeCompare(b.serie));
+
+            ordenado.forEach(r => {
+                totalCH += Number(r.ch);
+                somaNotas += Number(r.nota);
+                const badge = r.situacao === 'Aprovado' ? 'bg-emerald-100 text-emerald-800'
+                    : r.situacao === 'Reprovado' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800';
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50';
+                tr.innerHTML = `
+                    <td class="py-2 px-2 text-xs font-medium">${r.ano} - ${r.serie}</td>
+                    <td class="py-2 px-2 font-semibold text-slate-800">${r.disciplina}</td>
+                    <td class="py-2 px-2 text-center">${r.ch}h</td>
+                    <td class="py-2 px-2 text-center font-bold">${Number(r.nota).toFixed(1)}</td>
+                    <td class="py-2 px-2 text-center">${r.freq}%</td>
+                    <td class="py-2 px-2 text-center"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${badge}">${r.situacao}</span></td>
+                    <td class="py-2 px-2 text-center whitespace-nowrap">
+                        <button onclick="editarNota('${aluno.id}','${r.id}')" class="text-blue-600 hover:text-blue-800 p-1"><i class="fa-solid fa-pen"></i></button>
+                        <button onclick="excluirNota('${aluno.id}','${r.id}')" class="text-red-500 hover:text-red-700 p-1"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('hist-resumo-ch').textContent = `${totalCH}h`;
+            document.getElementById('hist-resumo-media').textContent = (somaNotas / ordenado.length).toFixed(1);
+        }
+
+        function abrirHistoricoDoSelecionado() {
+            const id = document.getElementById('hist-aluno-id-selecionado').value;
+            if (!id) { mostrarToast('Selecione um aluno primeiro.', 'erro'); return; }
+            abrirHistoricoOficial(id);
+        }
+
+        // ============================================================
+        // ABA 3: PESQUISA & RELATÓRIOS
+        // ============================================================
+        function obterFiltrados() {
+            const texto = normalizarTexto(document.getElementById('busca-texto').value);
+            const turno = document.getElementById('busca-turno').value;
+            const turma = normalizarTexto(document.getElementById('busca-turma').value);
+
+            return alunos.filter(a => {
+                const matchTexto = !texto || normalizarTexto(a.nome).includes(texto) || normalizarTexto(a.matricula).includes(texto);
+                const matchTurno = !turno || a.turno === turno;
+                const matchTurma = !turma || normalizarTexto(a.turma).includes(turma);
+                return matchTexto && matchTurno && matchTurma;
+            });
+        }
+
+        function executarPesquisa() {
+            const filtrados = obterFiltrados();
+            const tbody = document.getElementById('tabela-pesquisa-body');
+            const empty = document.getElementById('empty-pesquisa');
+            document.getElementById('rel-total-encontrados').textContent = `${filtrados.length} aluno${filtrados.length !== 1 ? 's' : ''}`;
+            tbody.innerHTML = '';
+
+            if (filtrados.length === 0) { empty.classList.remove('hidden'); return; }
+            empty.classList.add('hidden');
+
+            filtrados.forEach(a => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50';
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3 font-mono text-xs">${a.matricula}</td>
+                    <td class="py-2.5 px-3 font-semibold text-slate-800">${a.nome}</td>
+                    <td class="py-2.5 px-3">${a.turma}</td>
+                    <td class="py-2.5 px-3">${a.turno}</td>
+                    <td class="py-2.5 px-3 text-center">${(a.historico || []).length}</td>
+                    <td class="py-2.5 px-3 text-center no-print">
+                        <button onclick="abrirHistoricoOficial('${a.id}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold px-2.5 py-1 rounded">
+                            <i class="fa-solid fa-file-pdf"></i> Histórico
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function gerarRelatorioPesquisa() {
+            const t = document.getElementById('busca-texto').value.trim();
+            const tu = document.getElementById('busca-turno').value;
+            const tr = document.getElementById('busca-turma').value.trim();
+            const f = [];
+            if (t) f.push(`Busca: "${t}"`);
+            if (tu) f.push(`Turno: ${tu}`);
+            if (tr) f.push(`Turma: "${tr}"`);
+            document.getElementById('rel-filtros-texto').textContent = f.length ? f.join(' | ') : 'Todos os alunos';
+            document.getElementById('rel-data-hora').textContent = new Date().toLocaleString('pt-BR');
+            window.print();
+        }
+
+        function exportarPesquisaCSV() {
+            const filtrados = obterFiltrados();
+            if (filtrados.length === 0) { mostrarToast('Nada para exportar.', 'erro'); return; }
+            let csv = 'Matricula;Nome;Nascimento;CPF/RG;Telefone;Responsavel;Turma;Turno;Disciplinas\n';
+            filtrados.forEach(a => {
+                csv += `"${a.matricula}";"${a.nome}";"${formatarDataBR(a.nascimento)}";"${a.documento||''}";"${a.telefone||''}";"${a.responsavel}";"${a.turma}";"${a.turno}";${(a.historico||[]).length}\n`;
+            });
+            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `relatorio_alunos_${new Date().toISOString().slice(0,10)}.csv`;
+            link.click();
+            URL.revokeObjectURL(url);
+            mostrarToast('CSV exportado!');
+        }
+
+        // ============================================================
+        // ABA 4: HISTÓRICO ESCOLAR OFICIAL (A4)
+        // ============================================================
+        function abrirHistoricoOficial(id) {
+            alunoIdAtivoDoc = id;
+            mudarAba('documento');
+            renderizarDocumentoOficial();
+        }
+
+        function renderizarDocumentoOficial() {
+            const placeholder = document.getElementById('doc-placeholder');
+            const conteudo = document.getElementById('doc-conteudo');
+            const aluno = alunos.find(a => a.id === alunoIdAtivoDoc);
+
+            if (!aluno) {
+                placeholder.classList.remove('hidden');
+                conteudo.classList.add('hidden');
+                return;
+            }
+            placeholder.classList.add('hidden');
+            conteudo.classList.remove('hidden');
+
+            document.getElementById('doc-aluno-nome').textContent = aluno.nome;
+            document.getElementById('doc-aluno-matricula').textContent = aluno.matricula;
+            document.getElementById('doc-aluno-nasc').textContent = formatarDataBR(aluno.nascimento);
+            document.getElementById('doc-aluno-doc').textContent = aluno.documento || '-';
+            document.getElementById('doc-aluno-resp').textContent = aluno.responsavel;
+            document.getElementById('doc-aluno-turma').textContent = `${aluno.turma} (${aluno.turno})`;
+            document.getElementById('doc-data-emissao').textContent = new Date().toLocaleDateString('pt-BR');
+
+            const container = document.getElementById('doc-tabelas-anos');
+            container.innerHTML = '';
+            const regs = aluno.historico || [];
+
+            if (regs.length === 0) {
+                container.innerHTML = '<div class="border border-slate-400 p-4 text-center text-sm text-slate-500">Nenhuma disciplina lançada ainda.</div>';
+                document.getElementById('doc-total-ch').textContent = '0h';
+                document.getElementById('doc-media-geral').textContent = '-';
+                return;
+            }
+
+            const grupos = {};
+            let totalCH = 0, somaNotas = 0;
+            regs.forEach(r => {
+                const k = `${r.ano} - ${r.serie}`;
+                if (!grupos[k]) grupos[k] = [];
+                grupos[k].push(r);
+                totalCH += Number(r.ch);
+                somaNotas += Number(r.nota);
+            });
+
+            Object.keys(grupos).sort().forEach(k => {
+                const div = document.createElement('div');
+                div.className = 'border border-slate-800 avoid-break';
+                const rows = grupos[k].map(r => `
+                    <tr class="text-xs">
+                        <td class="border border-slate-400 px-3 py-1.5 font-medium">${r.disciplina}</td>
+                        <td class="border border-slate-400 px-2 py-1.5 text-center">${r.ch}h</td>
+                        <td class="border border-slate-400 px-2 py-1.5 text-center font-bold">${Number(r.nota).toFixed(1)}</td>
+                        <td class="border border-slate-400 px-2 py-1.5 text-center">${r.freq}%</td>
+                        <td class="border border-slate-400 px-2 py-1.5 text-center font-semibold">${r.situacao}</td>
+                    </tr>
+                `).join('');
+                div.innerHTML = `
+                    <div class="bg-slate-100 font-bold text-xs uppercase px-3 py-1.5 border-b border-slate-800">Ano Letivo / Série: ${k}</div>
+                    <table class="w-full border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-[11px] uppercase">
+                                <th class="border border-slate-400 px-3 py-1 text-left">Disciplina</th>
+                                <th class="border border-slate-400 px-2 py-1 text-center w-20">C.H.</th>
+                                <th class="border border-slate-400 px-2 py-1 text-center w-20">Nota</th>
+                                <th class="border border-slate-400 px-2 py-1 text-center w-20">Freq.</th>
+                                <th class="border border-slate-400 px-2 py-1 text-center w-24">Situação</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rows}</tbody>
+                    </table>
+                `;
+                container.appendChild(div);
+            });
+
+            document.getElementById('doc-total-ch').textContent = `${totalCH}h`;
+            document.getElementById('doc-media-geral').textContent = (somaNotas / regs.length).toFixed(1);
+        }
+
+        // ============================================================
+        // BACKUP JSON (EXPORTAR / IMPORTAR) & EXEMPLOS
+        // ============================================================
+        function exportarBackupJSON() {
+            const payload = { versao: 2, exportadoEm: new Date().toISOString(), configEscola, alunos };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `backup_escolar_${new Date().toISOString().slice(0,10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            mostrarToast('Backup JSON exportado!');
+        }
+
+        function importarBackupJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (Array.isArray(data.alunos)) {
+                        alunos = data.alunos;
+                        if (data.configEscola) configEscola = { ...configEscola, ...data.configEscola };
+                        salvarStorage();
+                        aplicarConfigUI();
+                        renderizarTabelaAlunos();
+                        executarPesquisa();
+                        mostrarToast(`Backup importado! (${alunos.length} alunos)`);
+                    } else {
+                        mostrarToast('Arquivo JSON inválido.', 'erro');
+                    }
+                } catch {
+                    mostrarToast('Erro ao ler arquivo JSON.', 'erro');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function formatarDataBR(iso) {
+            if (!iso) return '-';
+            const p = iso.split('-');
+            return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : iso;
+        }
+
+        function carregarDadosExemplo() {
+            const exemplos = [
+                {
+                    id: 'ex_maria', nome: 'Maria Clara Oliveira', nascimento: '2010-05-12', matricula: '20261001',
+                    documento: '123.456.789-00', telefone: '(88) 99911-2233', responsavel: 'Ana Paula Oliveira',
+                    turma: '9º Ano A', turno: 'Matutino',
+                    historico: [
+                        { id: 'r1', ano: '2025', serie: '8º Ano', disciplina: 'Língua Portuguesa', ch: 160, nota: 9.0, freq: 98, situacao: 'Aprovado' },
+                        { id: 'r2', ano: '2025', serie: '8º Ano', disciplina: 'Matemática', ch: 160, nota: 8.5, freq: 96, situacao: 'Aprovado' },
+                        { id: 'r3', ano: '2026', serie: '9º Ano', disciplina: 'Ciências', ch: 80, nota: 9.2, freq: 97, situacao: 'Cursando' }
+                    ]
+                },
+                {
+                    id: 'ex_joao', nome: 'João Pedro da Silva', nascimento: '2011-09-20', matricula: '20261002',
+                    documento: '234.567.890-11', telefone: '(88) 99822-3344', responsavel: 'Francisca da Silva',
+                    turma: '8º Ano B', turno: 'Vespertino',
+                    historico: [
+                        { id: 'r4', ano: '2025', serie: '7º Ano', disciplina: 'Língua Portuguesa', ch: 160, nota: 7.8, freq: 95, situacao: 'Aprovado' },
+                        { id: 'r5', ano: '2025', serie: '7º Ano', disciplina: 'História', ch: 80, nota: 8.4, freq: 94, situacao: 'Aprovado' }
+                    ]
+                },
+                {
+                    id: 'ex_lucas', nome: 'Lucas Gabriel Ferreira', nascimento: '2009-02-14', matricula: '20261003',
+                    documento: '345.678.901-22', telefone: '(88) 99733-4455', responsavel: 'Mariana Ferreira',
+                    turma: '1º Ano EM', turno: 'Noturno',
+                    historico: [
+                        { id: 'r6', ano: '2025', serie: '9º Ano', disciplina: 'Física', ch: 80, nota: 6.8, freq: 89, situacao: 'Aprovado' },
+                        { id: 'r7', ano: '2025', serie: '9º Ano', disciplina: 'Química', ch: 80, nota: 5.5, freq: 82, situacao: 'Reprovado' }
+                    ]
+                }
+            ];
+
+            let add = 0;
+            exemplos.forEach(ex => {
+                if (!alunos.some(a => a.id === ex.id)) { alunos.push(ex); add++; }
+            });
+            if (add > 0) {
+                salvarStorage();
+                renderizarTabelaAlunos();
+                executarPesquisa();
+                mostrarToast(`${add} alunos de exemplo carregados!`);
+            } else {
+                mostrarToast('Os exemplos já estão carregados.', 'info');
+            }
+        }
+    </script>
+</body>
+</html>
