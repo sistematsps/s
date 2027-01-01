@@ -108,12 +108,12 @@
                         <button type="button" onclick="quickFillLogin('jose', '1234')"
                             class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-semibold transition">
                             <i class="fa-solid fa-crown text-blue-600"></i>
-                            <span>Admin (jose)</span>
+                            <span>Admin</span>
                         </button>
                         <button type="button" onclick="quickFillLogin('joao', '1234')"
                             class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">
                             <i class="fa-solid fa-user-check text-slate-500"></i>
-                            <span>Colaborador (joao)</span>
+                            <span>Colaborador</span>
                         </button>
                     </div>
                 </div>
@@ -143,11 +143,11 @@
 
             <div class="flex items-center gap-2 sm:gap-3 shrink-0">
                 <div class="admin-only hidden md:flex items-center gap-4 bg-slate-100 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600">
-                    <span>Atribuídos: <strong id="global-assigned" class="text-blue-700">0</strong></span>
+                    <span>Recebidos: <strong id="global-assigned" class="text-blue-700">0</strong></span>
                     <span class="text-slate-300">|</span>
-                    <span>Marcados: <strong id="global-sold" class="text-emerald-700">0</strong></span>
+                    <span>Vendidos: <strong id="global-sold" class="text-emerald-700">0</strong></span>
                     <span class="text-slate-300">|</span>
-                    <span>Livres: <strong id="global-free" class="text-slate-800">33.333</strong></span>
+                    <span>Nao vendidos: <strong id="global-free" class="text-slate-800">33.333</strong></span>
                 </div>
                 <button type="button" onclick="onCloudButtonClick()" id="cloud-status-btn" class="inline-flex items-center gap-2 text-xs font-semibold px-3 py-2 rounded-lg border transition bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200" title="Status de sincronização em nuvem (Firestore)">
                     <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
@@ -210,7 +210,7 @@
                         <span id="active-person-role-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Colaborador</span>
                         <span id="active-person-lock-badge" class="hidden inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
                             <i class="fa-solid fa-lock text-[10px]"></i>
-                            Edição bloqueada
+                            Ja Prestou Contas
                         </span>
                         <button type="button" onclick="openPersonModal(selectedPersonId)" class="admin-only p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Editar pessoa">
                             <i class="fa-solid fa-pen-to-square text-sm"></i>
@@ -225,11 +225,11 @@
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
                     <button type="button" id="toggle-lock-btn" onclick="togglePersonLock(selectedPersonId)" class="admin-only inline-flex items-center justify-center gap-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition shrink-0">
                         <i id="toggle-lock-icon" class="fa-solid fa-lock"></i>
-                        <span id="toggle-lock-text">Travar Edição</span>
+                        <span id="toggle-lock-text">Prestar Contas</span>
                     </button>
                     <button type="button" onclick="openReportModal()" class="inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition shrink-0">
                         <i class="fa-solid fa-file-lines"></i>
-                        <span>Gerar Relatório (Marcados)</span>
+                        <span>Gerar Relatório Vendidos</span>
                     </button>
                 </div>
             </div>
@@ -240,7 +240,7 @@
                     <i class="fa-solid fa-lock text-base"></i>
                 </div>
                 <div class="text-sm">
-                    <p class="font-bold">Edição bloqueada pelo administrador.</p>
+                    <p class="font-bold">VOCE JA PRESTOU CONTAS.</p>
                     <p class="text-xs text-amber-800/90 mt-0.5">Você pode apenas visualizar seus números e gerar relatórios.</p>
                 </div>
             </div>
@@ -252,7 +252,7 @@
                         <i class="fa-solid fa-layer-group text-lg"></i>
                     </div>
                     <div>
-                        <p class="text-xs font-medium text-slate-500">Total Atribuído</p>
+                        <p class="text-xs font-medium text-slate-500">TOTAL RECEBIDO</p>
                         <p id="stat-assigned" class="text-2xl font-bold text-slate-900">0</p>
                     </div>
                 </div>
@@ -261,7 +261,7 @@
                         <i class="fa-solid fa-circle-check text-lg"></i>
                     </div>
                     <div>
-                        <p class="text-xs font-medium text-slate-500">Marcados (Vendidos)</p>
+                        <p class="text-xs font-medium text-slate-500">VENDIDOS</p>
                         <p id="stat-sold" class="text-2xl font-bold text-emerald-700">0</p>
                     </div>
                 </div>
@@ -270,7 +270,7 @@
                         <i class="fa-solid fa-clock text-lg"></i>
                     </div>
                     <div>
-                        <p class="text-xs font-medium text-slate-500">Restantes (Em Aberto)</p>
+                        <p class="text-xs font-medium text-slate-500">NAO VENDIDOS</p>
                         <p id="stat-remaining" class="text-2xl font-bold text-slate-900">0</p>
                     </div>
                 </div>
@@ -323,7 +323,7 @@
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
                     <div>
-                        <h3 class="text-sm font-bold text-slate-800">Marcar números vendidos / distribuídos</h3>
+                        <h3 class="text-sm font-bold text-slate-800">Marcar números vendidos</h3>
                         <p class="text-xs text-slate-500">Clique no número para marcar e informe para quem foi vendida.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
@@ -333,8 +333,8 @@
                         </div>
                         <select id="number-filter" onchange="currentPage=1; renderNumbersGrid()" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
                             <option value="all">Todos</option>
-                            <option value="sold">Apenas Marcados</option>
-                            <option value="open">Apenas em Aberto</option>
+                            <option value="sold">Apenas Vendidos</option>
+                            <option value="open">Apenas Nao vendidos</option>
                         </select>
                         <select id="page-size" onchange="currentPage=1; renderNumbersGrid()" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
                             <option value="50">50 / pág</option>
