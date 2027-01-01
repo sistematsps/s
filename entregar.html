@@ -134,7 +134,7 @@
                             <label for="login-username" class="block text-xs font-semibold text-slate-700 mb-1.5">Usuário (login)</label>
                             <div class="relative">
                                 <i class="fa-regular fa-user text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-sm"></i>
-                                <input type="text" id="login-username" required autocomplete="username" placeholder="Ex: jose ou joao"
+                                <input type="text" id="login-username" required autocomplete="username" placeholder="Ex: usuario"
                                     class="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition">
                             </div>
                         </div>
@@ -173,15 +173,15 @@
                     <div class="mt-7 pt-5 border-t border-slate-100">
                         <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-3 text-center">Acesso rápido (demonstração)</p>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <button type="button" onclick="quickFillLogin('jose', '1234')"
+                            <button type="button" onclick="quickFillLogin('')"
                                 class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-semibold transition">
                                 <i class="fa-solid fa-crown text-blue-600"></i>
-                                <span>Entrar como Admin (jose)</span>
+                                <span>Entrar como Admin</span>
                             </button>
-                            <button type="button" onclick="quickFillLogin('joao', '1234')"
+                            <button type="button" onclick="quickFillLogin('joao', '')"
                                 class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">
                                 <i class="fa-solid fa-user-check text-slate-500"></i>
-                                <span>Entrar como Colaborador (joao)</span>
+                                <span>Entrar como Colaborador</span>
                             </button>
                         </div>
                     </div>
