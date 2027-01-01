@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -31,166 +32,97 @@
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
 
     <!-- ============================================================ -->
-    <!-- TELA DE LOGIN SPLIT-SCREEN MODERNA                           -->
+    <!-- TELA DE LOGIN LIMPA E CENTRALIZADA                           -->
     <!-- ============================================================ -->
-    <div id="login-screen" class="fixed inset-0 z-40 bg-slate-100 flex items-center justify-center p-0 sm:p-4 lg:p-8 no-print overflow-y-auto">
-        <div class="w-full max-w-5xl bg-white sm:rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-screen sm:min-h-[600px] animate-fade-in">
-            
-            <!-- LADO ESQUERDO: BRANDING E RECURSOS -->
-            <div class="lg:col-span-5 bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-900 text-white p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden">
-                <!-- Detalhe decorativo sutil de fundo -->
-                <div class="absolute -top-20 -right-20 w-64 h-64 bg-blue-500/20 rounded-full blur-3xl pointer-events-none"></div>
-                <div class="absolute -bottom-24 -left-16 w-72 h-72 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none"></div>
+    <div id="login-screen" class="fixed inset-0 z-40 bg-slate-100 flex items-center justify-center p-4 no-print overflow-y-auto">
+        <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200/80 overflow-hidden p-6 sm:p-8 flex flex-col justify-between animate-fade-in">
+            <!-- Barra Superior: Status da Nuvem + Config -->
+            <div class="flex items-center justify-between gap-2 mb-6">
+                <span id="login-cloud-badge" class="inline-flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-full border bg-slate-100 text-slate-600 border-slate-200">
+                    <span id="login-cloud-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                    <span id="login-cloud-text">Conectando...</span>
+                </span>
+                <button type="button" onclick="openFirebaseModal()" class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-blue-600 hover:bg-blue-50 px-2.5 py-1.5 rounded-lg transition" title="Configurar conexão Firebase Firestore">
+                    <i class="fa-solid fa-gear"></i>
+                    <span>Configurar nuvem</span>
+                </button>
+            </div>
 
-                <div class="relative z-10">
-                    <div class="inline-flex items-center gap-3 mb-8">
-                        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-900/40">
-                            <i class="fa-solid fa-hashtag text-xl text-white"></i>
-                        </div>
-                        <div>
-                            <h1 class="text-xl font-extrabold tracking-tight leading-tight">Controle de<br class="hidden lg:inline"> Sequências</h1>
-                            <span class="text-[11px] font-semibold uppercase tracking-wider text-blue-300">Universo 1 – 33.333</span>
-                        </div>
-                    </div>
-
-                    <h2 class="text-2xl sm:text-3xl font-bold leading-snug tracking-tight mb-3">
-                        Gestão simples, rápida e sincronizada.
-                    </h2>
-                    <p class="text-sm text-indigo-100/80 leading-relaxed mb-8">
-                        Acompanhe cada intervalo distribuído, marque vendas ou baixas em segundos e gere relatórios prontos para impressão ou CSV.
-                    </p>
-
-                    <!-- Lista de Recursos -->
-                    <div class="space-y-4">
-                        <div class="flex items-start gap-3">
-                            <div class="w-8 h-8 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0 mt-0.5">
-                                <i class="fa-solid fa-bolt text-blue-300 text-xs"></i>
-                            </div>
-                            <div>
-                                <p class="text-sm font-semibold text-white">Controle em tempo real</p>
-                                <p class="text-xs text-indigo-200/75">Atualizações instantâneas entre celular e computador.</p>
-                            </div>
-                        </div>
-
-                        <div class="flex items-start gap-3">
-                            <div class="w-8 h-8 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0 mt-0.5">
-                                <i class="fa-solid fa-user-shield text-emerald-300 text-xs"></i>
-                            </div>
-                            <div>
-                                <p class="text-sm font-semibold text-white">Perfis Admin e Colaborador</p>
-                                <p class="text-xs text-indigo-200/75">Cada usuário acessa apenas o que precisa ver e marcar.</p>
-                            </div>
-                        </div>
-
-                        <div class="flex items-start gap-3">
-                            <div class="w-8 h-8 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0 mt-0.5">
-                                <i class="fa-solid fa-cloud text-sky-300 text-xs"></i>
-                            </div>
-                            <div>
-                                <p class="text-sm font-semibold text-white">Sincronizado na nuvem</p>
-                                <p class="text-xs text-indigo-200/75">Firebase Firestore com fallback offline automático.</p>
-                            </div>
-                        </div>
-                    </div>
+            <!-- Conteúdo Central do Formulário -->
+            <div class="w-full mx-auto">
+                <div class="mb-6">
+                    <h3 class="text-2xl font-bold text-slate-900 tracking-tight">Bem-vindo de volta</h3>
+                    <p class="text-sm text-slate-500 mt-1">Informe seu usuário e senha para acessar o painel.</p>
                 </div>
 
-                <!-- Rodapé do Lado Esquerdo -->
-                <div class="relative z-10 mt-8 pt-6 border-t border-white/10 flex items-center justify-between text-xs text-indigo-200/70">
-                    <span>Projeto: <code class="text-white/90 font-mono">meuappweb-65522</code></span>
-                    <span class="hidden sm:inline">v2.0 Unificado</span>
+                <form onsubmit="handleLogin(event)" class="space-y-4">
+                    <!-- Feedback de Erro -->
+                    <div id="login-error" class="hidden p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center gap-2.5">
+                        <i class="fa-solid fa-circle-exclamation text-red-500 text-sm shrink-0"></i>
+                        <span id="login-error-text">Usuário ou senha inválidos.</span>
+                    </div>
+
+                    <!-- Campo Usuário -->
+                    <div>
+                        <label for="login-username" class="block text-xs font-semibold text-slate-700 mb-1.5">Usuário (login)</label>
+                        <div class="relative">
+                            <i class="fa-regular fa-user text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-sm"></i>
+                            <input type="text" id="login-username" required autocomplete="username" placeholder="Ex: jose ou joao"
+                                class="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition">
+                        </div>
+                    </div>
+
+                    <!-- Campo Senha -->
+                    <div>
+                        <label for="login-password" class="block text-xs font-semibold text-slate-700 mb-1.5">Senha</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-lock text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-sm"></i>
+                            <input type="password" id="login-password" required autocomplete="current-password" placeholder="Digite sua senha"
+                                class="w-full pl-10 pr-11 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition">
+                            <button type="button" onclick="togglePasswordVisibility('login-password', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 transition" title="Mostrar/ocultar senha">
+                                <i class="fa-regular fa-eye text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Lembrar meu usuário -->
+                    <div class="flex items-center justify-between pt-1">
+                        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                            <input type="checkbox" id="login-remember" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                            <span class="text-xs font-medium text-slate-600">Lembrar meu usuário</span>
+                        </label>
+                        <span class="text-[11px] text-slate-400">Senha padrão demo: <code class="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-mono">1234</code></span>
+                    </div>
+
+                    <!-- Botão Entrar -->
+                    <button type="submit" id="login-submit-btn"
+                        class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-semibold py-3 rounded-xl shadow-md shadow-blue-600/20 hover:shadow-lg transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-right-to-bracket"></i>
+                        <span>Entrar no Sistema</span>
+                    </button>
+                </form>
+
+                <!-- Acesso Rápido (Demonstração) -->
+                <div class="mt-6 pt-5 border-t border-slate-100">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-3 text-center">Acesso rápido (demonstração)</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button type="button" onclick="quickFillLogin('jose', '1234')"
+                            class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-semibold transition">
+                            <i class="fa-solid fa-crown text-blue-600"></i>
+                            <span>Entrar como Admin</span>
+                        </button>
+                        <button type="button" onclick="quickFillLogin('joao', '1234')"
+                            class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">
+                            <i class="fa-solid fa-user-check text-slate-500"></i>
+                            <span>Entrar como Colaborador</span>
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            <!-- LADO DIREITO: FORMULÁRIO DE LOGIN -->
-            <div class="lg:col-span-7 p-6 sm:p-10 lg:p-12 flex flex-col justify-between bg-white">
-                <!-- Barra Superior: Status da Nuvem + Config -->
-                <div class="flex items-center justify-between gap-2 mb-6">
-                    <span id="login-cloud-badge" class="inline-flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-full border bg-slate-100 text-slate-600 border-slate-200">
-                        <span id="login-cloud-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-                        <span id="login-cloud-text">Conectando...</span>
-                    </span>
-                    <button type="button" onclick="openFirebaseModal()" class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-blue-600 hover:bg-blue-50 px-2.5 py-1.5 rounded-lg transition" title="Configurar conexão Firebase Firestore">
-                        <i class="fa-solid fa-gear"></i>
-                        <span>Configurar nuvem</span>
-                    </button>
-                </div>
-
-                <!-- Conteúdo Central do Formulário -->
-                <div class="max-w-md w-full mx-auto my-auto">
-                    <div class="mb-7">
-                        <h3 class="text-2xl font-bold text-slate-900 tracking-tight">Bem-vindo de volta</h3>
-                        <p class="text-sm text-slate-500 mt-1">Informe seu usuário e senha para acessar o painel.</p>
-                    </div>
-
-                    <form onsubmit="handleLogin(event)" class="space-y-4">
-                        <!-- Feedback de Erro -->
-                        <div id="login-error" class="hidden p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center gap-2.5">
-                            <i class="fa-solid fa-circle-exclamation text-red-500 text-sm shrink-0"></i>
-                            <span id="login-error-text">Usuário ou senha inválidos.</span>
-                        </div>
-
-                        <!-- Campo Usuário -->
-                        <div>
-                            <label for="login-username" class="block text-xs font-semibold text-slate-700 mb-1.5">Usuário (login)</label>
-                            <div class="relative">
-                                <i class="fa-regular fa-user text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-sm"></i>
-                                <input type="text" id="login-username" required autocomplete="username" placeholder="Ex: usuario"
-                                    class="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition">
-                            </div>
-                        </div>
-
-                        <!-- Campo Senha -->
-                        <div>
-                            <label for="login-password" class="block text-xs font-semibold text-slate-700 mb-1.5">Senha</label>
-                            <div class="relative">
-                                <i class="fa-solid fa-lock text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-sm"></i>
-                                <input type="password" id="login-password" required autocomplete="current-password" placeholder="Digite sua senha"
-                                    class="w-full pl-10 pr-11 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition">
-                                <button type="button" onclick="togglePasswordVisibility('login-password', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 transition" title="Mostrar/ocultar senha">
-                                    <i class="fa-regular fa-eye text-sm"></i>
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Lembrar meu usuário -->
-                        <div class="flex items-center justify-between pt-1">
-                            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-                                <input type="checkbox" id="login-remember" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
-                                <span class="text-xs font-medium text-slate-600">Lembrar meu usuário</span>
-                            </label>
-                            <span class="text-[11px] text-slate-400">Senha padrão demo: <code class="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-mono">1234</code></span>
-                        </div>
-
-                        <!-- Botão Entrar -->
-                        <button type="submit" id="login-submit-btn"
-                            class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-semibold py-3 rounded-xl shadow-md shadow-blue-600/20 hover:shadow-lg transition flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-right-to-bracket"></i>
-                            <span>Entrar no Sistema</span>
-                        </button>
-                    </form>
-
-                    <!-- Acesso Rápido (Demonstração) -->
-                    <div class="mt-7 pt-5 border-t border-slate-100">
-                        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-3 text-center">Acesso rápido (demonstração)</p>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <button type="button" onclick="quickFillLogin('')"
-                                class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-semibold transition">
-                                <i class="fa-solid fa-crown text-blue-600"></i>
-                                <span>Entrar como Admin</span>
-                            </button>
-                            <button type="button" onclick="quickFillLogin('joao', '')"
-                                class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">
-                                <i class="fa-solid fa-user-check text-slate-500"></i>
-                                <span>Entrar como Colaborador</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Rodapé do Lado Direito -->
-                <div class="mt-6 text-center text-[11px] text-slate-400">
-                    Controle de Sequências &copy; 2026 — Todos os dados sincronizados com segurança.
-                </div>
+            <!-- Rodapé -->
+            <div class="mt-6 text-center text-[11px] text-slate-400">
+                Controle de Sequências &copy; 2026 — Todos os dados sincronizados com segurança.
             </div>
         </div>
     </div>
@@ -309,7 +241,7 @@
                         <i class="fa-solid fa-circle-check text-lg"></i>
                     </div>
                     <div>
-                        <p class="text-xs font-medium text-slate-500">Marcados (Vendidos)</p>
+                        <p class="text-xs font-medium text-slate-500">Marcados (Nao Vendidos)</p>
                         <p id="stat-sold" class="text-2xl font-bold text-emerald-700">0</p>
                     </div>
                 </div>
@@ -371,7 +303,7 @@
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
                     <div>
-                        <h3 class="text-sm font-bold text-slate-800">Marcar números vendidos / distribuídos</h3>
+                        <h3 class="text-sm font-bold text-slate-800">Marcar números nao vendidos </h3>
                         <p class="text-xs text-slate-500">Clique no número para marcar ou desmarcar.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
